@@ -11,7 +11,8 @@
   .thumb { filter: drop-shadow(0 4px 8px #0008); transition: filter .25s; cursor: pointer; }
   .thumb:hover { filter: drop-shadow(0 0 10px #fff8); }
   .thumb.sel { filter: drop-shadow(0 0 3px #34d399) drop-shadow(0 0 14px #34d399aa); }
-  .thumb img { transform: scale(1.55); transform-origin: 22% 45%; }
+  .thumb .pent { position: relative; }
+  .thumb img { position: absolute; width: 170%; max-width: none; height: auto; left: 7.5%; top: -13%; }
 </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4 overflow-x-hidden">
@@ -99,7 +100,7 @@ $('#items').innerHTML = JERSEYS.map((j, i) => `
   <div class="absolute" style="left:${spots[i][0]}%;top:${spots[i][1]}%;width:${W}%;margin-left:-${W / 2}%;margin-top:-${W * .5}%">
     <div class="thumb item opacity-0" data-id="${j.id}">
       <div class="pent aspect-square overflow-hidden" style="background:linear-gradient(160deg,${j.color},#0f172a)">
-        <img src="${j.img}" alt="${j.name}" class="w-full h-full object-cover" onerror="this.style.display='none'">
+        <img src="${j.img}" alt="${j.name}" onerror="this.style.display='none'">
       </div>
       <span class="badge absolute -bottom-1 left-1/2 -translate-x-1/2 hidden text-[10px] md:text-xs font-bold px-2 rounded-full bg-slate-950 border border-slate-600">0%</span>
       <span class="chk absolute -top-1 -right-1 hidden w-5 h-5 text-xs rounded-full bg-emerald-400 text-slate-950 items-center justify-center">✔</span>
