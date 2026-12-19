@@ -112,11 +112,15 @@ document.querySelectorAll('.item').forEach(el => {
   el.onclick = () => openZoom(+el.dataset.id, el);
 });
 
+function tween(from, to, duration, fn) {
+  if (!duration) return fn(to);
+  const o = { v: from };
+  anime({ targets: o, v: to, round: 1, duration, easing: 'easeOutExpo', update: () => fn(o.v) });
+}
+
 function refresh(animate) {
   const t = total();
-  const o = { v: +$('#total').textContent };
-  anime({ targets: o, v: t, round: 1, duration: animate ? 900 : 0, easing: 'easeOutExpo',
-          update: () => $('#total').textContent = o.v });
+  tween(+$('#total').textContent, t, animate ? 900 : 0, v => $('#total').textContent = v);
   document.querySelectorAll('.item').forEach(el => {
     const id = +el.dataset.id;
     el.classList.toggle('sel', id == voted);
@@ -126,9 +130,7 @@ function refresh(animate) {
     const pct = t ? Math.round((votes[id] || 0) / t * 100) : 0;
     const b = el.querySelector('.badge');
     b.classList.remove('hidden');
-    const p = { v: 0 };
-    anime({ targets: p, v: pct, round: 1, duration: animate ? 1000 : 0, easing: 'easeOutExpo',
-            update: () => b.textContent = p.v + '%' });
+    tween(0, pct, animate ? 1000 : 0, v => b.textContent = v + '%');
   });
 }
 
