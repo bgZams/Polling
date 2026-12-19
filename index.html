@@ -181,6 +181,7 @@ $('#zVote').onclick = async () => {
   let d;
   try { d = await api({ id: current.id }); } catch { return alert('Gagal terhubung ke server'); }
   if (d.error) alert(d.error);
+  if (!d.counts) return;
   sync(d);
   closeZoom(() => {
     refresh(true);
@@ -198,7 +199,7 @@ anime({
   targets: '.item', opacity: [0, 1], scale: [0, 1], rotate: [-30, 0],
   delay: anime.stagger(110, { start: 600 }), duration: 700, easing: 'easeOutBack'
 });
-api().then(d => { sync(d); refresh(false); }).catch(() => {});
+api().then(d => { if (!d.counts) return; sync(d); refresh(false); }).catch(() => {});
 </script>
 </body>
 </html>
