@@ -35,8 +35,6 @@
   <div id="items"></div>
 </div>
 
-<button id="btnReset" class="mt-2 px-3 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700">Reset demo</button>
-
 <footer class="mt-4 text-xs text-slate-500">&copy; 2026 bgzams. All rights reserved.</footer>
 
 <!-- Modal zoom -->
@@ -68,9 +66,11 @@ const JERSEYS = [
   { id: 7, name: 'Cyber Purple',   desc: 'Abu, biru & ungu digital',     img: 'images/jersey-7.jpg', color: '#7c3aed' },
 ];
 
-const KV = 'jersey_votes', KD = 'jersey_voted';
-const votes = JSON.parse(localStorage.getItem(KV) || '{}');
-let voted = localStorage.getItem(KD);
+let votes = {}, voted = null;
+const api = body => fetch('api.php', body
+  ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}
+).then(r => r.json());
+const sync = d => { votes = d.counts; voted = d.voted ? String(d.voted) : null; };
 let current = null, currentEl = null;
 const $ = s => document.querySelector(s);
 const total = () => JERSEYS.reduce((a, j) => a + (votes[j.id] || 0), 0);
@@ -173,18 +173,17 @@ function closeZoom(cb) {
 
 $('#zBack').onclick = () => closeZoom();
 $('#overlay').onclick = e => { if (e.target.id === 'overlay') closeZoom(); };
-$('#zVote').onclick = () => {
+$('#zVote').onclick = async () => {
   if (voted) return;
-  votes[current.id] = (votes[current.id] || 0) + 1;
-  voted = String(current.id);
-  localStorage.setItem(KV, JSON.stringify(votes));
-  localStorage.setItem(KD, voted);
+  let d;
+  try { d = await api({ id: current.id }); } catch { return alert('Gagal terhubung ke server'); }
+  if (d.error) alert(d.error);
+  sync(d);
   closeZoom(() => {
     refresh(true);
     anime({ targets: currentEl, scale: [1, 1.25, 1], duration: 600, easing: 'easeOutElastic(1,.6)' });
   });
 };
-$('#btnReset').onclick = () => { localStorage.removeItem(KV); localStorage.removeItem(KD); location.reload(); };
 
 // --- animasi masuk ---
 anime({ targets: '#title', opacity: [0, 1], translateY: [-20, 0], duration: 700, easing: 'easeOutQuad' });
@@ -196,7 +195,7 @@ anime({
   targets: '.item', opacity: [0, 1], scale: [0, 1], rotate: [-30, 0],
   delay: anime.stagger(110, { start: 600 }), duration: 700, easing: 'easeOutBack'
 });
-refresh(false);
+api().then(d => { sync(d); refresh(false); }).catch(() => {});
 </script>
 </body>
 </html>
