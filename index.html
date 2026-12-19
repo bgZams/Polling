@@ -67,7 +67,7 @@ const JERSEYS = [
 ];
 
 let votes = {}, voted = null;
-const api = body => fetch('api.php', body
+const api = body => fetch('/api/votes', body
   ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}
 ).then(r => r.json());
 const sync = d => { votes = d.counts; voted = d.voted ? String(d.voted) : null; };
