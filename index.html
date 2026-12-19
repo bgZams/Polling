@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poling Jersey Diskominfo Pasaman Barat</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
+<style>
+  .pent { clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%); }
+  .thumb { filter: drop-shadow(0 4px 8px #0008); transition: filter .25s; cursor: pointer; }
+  .thumb:hover { filter: drop-shadow(0 0 10px #fff8); }
+  .thumb.sel { filter: drop-shadow(0 0 3px #34d399) drop-shadow(0 0 14px #34d399aa); }
+  .thumb img { transform: scale(1.55); transform-origin: 22% 45%; }
+</style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4 overflow-x-hidden">
+
+<header class="text-center mb-2">
+  <h1 id="title" class="text-2xl md:text-4xl font-extrabold opacity-0">Pilih Jersey Favoritmu</h1>
+  <p id="subtitle" class="text-slate-400 text-sm mt-1 opacity-0">Dinas Kominfo Pasaman Barat &middot; klik jersey untuk melihat lebih dekat</p>
+</header>
+
+<!-- Donut segilima -->
+<div id="ring" class="relative w-full max-w-[min(92vw,78vh,760px)] aspect-square">
+  <svg viewBox="0 0 100 100" class="absolute inset-0 w-full h-full">
+    <polygon id="pOut" fill="#0f172a" stroke="#334155" stroke-width=".4"/>
+    <polygon id="pIn"  fill="#020617" stroke="#334155" stroke-width=".4"/>
+    <polygon id="pMid" fill="none" stroke="#475569" stroke-width=".3" stroke-dasharray="1.2 1.2"/>
+  </svg>
+  <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+    <div id="total" class="text-4xl md:text-6xl font-black">0</div>
+    <div class="text-xs md:text-sm text-slate-400">suara masuk</div>
+  </div>
+  <div id="items"></div>
+</div>
+
+<button id="btnReset" class="mt-2 px-3 py-1 text-xs rounded bg-slate-800 hover:bg-slate-700">Reset demo</button>
+
+<!-- Modal zoom -->
+<div id="overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+  <div id="panel" class="w-full max-w-2xl bg-slate-900 rounded-2xl overflow-hidden border border-slate-700">
+    <img id="zImg" class="w-full aspect-[4/3] object-cover bg-slate-800" alt="">
+    <div class="p-5">
+      <h2 id="zName" class="text-xl font-bold"></h2>
+      <p id="zDesc" class="text-slate-400 text-sm"></p>
+      <div id="zResult" class="mt-3 text-sm text-emerald-400 hidden"></div>
+      <p id="zAsk" class="mt-4 text-sm text-slate-300">Sudah sesuai? Pilih jersey ini?</p>
+      <div class="mt-3 flex gap-3">
+        <button id="zBack" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700">Kembali</button>
+        <button id="zVote" class="flex-1 py-2 rounded-lg font-semibold bg-emerald-500 text-slate-950 hover:bg-emerald-400">Ya, Pilih Ini</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Gambar di folder images/ : jersey-1.jpg ... jersey-7.jpg
+const JERSEYS = [
+  { id: 1, name: 'Maroon Songket', desc: 'Motif songket & rumah gadang', img: 'images/jersey-1.jpg', color: '#991b1b' },
+  { id: 2, name: 'Black Gold',     desc: 'Hitam elegan aksen emas',      img: 'images/jersey-2.jpg', color: '#ca8a04' },
+  { id: 3, name: 'Royal Blue',     desc: 'Biru sporty polo',             img: 'images/jersey-3.jpg', color: '#2563eb' },
+  { id: 4, name: 'Forest Neon',    desc: 'Hijau tua & lime esports',     img: 'images/jersey-4.jpg', color: '#65a30d' },
+  { id: 5, name: 'Orange Thunder', desc: 'Oranye petir energik',         img: 'images/jersey-5.jpg', color: '#ea580c' },
+  { id: 6, name: 'Aqua White',     desc: 'Putih tosca segar',            img: 'images/jersey-6.jpg', color: '#0891b2' },
+  { id: 7, name: 'Cyber Purple',   desc: 'Abu, biru & ungu digital',     img: 'images/jersey-7.jpg', color: '#7c3aed' },
+];
+
+const KV = 'jersey_votes', KD = 'jersey_voted';
+const votes = JSON.parse(localStorage.getItem(KV) || '{}');
+let voted = localStorage.getItem(KD);
+let current = null, currentEl = null;
+const $ = s => document.querySelector(s);
+const total = () => JERSEYS.reduce((a, j) => a + (votes[j.id] || 0), 0);
+
+// --- geometri segilima ---
+const verts = (r) => [...Array(5)].map((_, k) => {
+  const a = (-90 + 72 * k) * Math.PI / 180;
+  return [50 + r * Math.cos(a), 50 + r * Math.sin(a)];
+});
+const pts = r => verts(r).map(p => p.join(',')).join(' ');
+$('#pOut').setAttribute('points', pts(48));
+$('#pIn').setAttribute('points', pts(27));
+$('#pMid').setAttribute('points', pts(37.5));
+
+// 7 titik rata di keliling segilima
+const V = verts(37.5);
+const spots = JERSEYS.map((_, i) => {
+  const t = i * 5 / JERSEYS.length, e = Math.floor(t), f = t - e;
+  const a = V[e], b = V[(e + 1) % 5];
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+});
+
+// --- render ---
+const W = 21; // lebar thumb (% dari ring)
+$('#items').innerHTML = JERSEYS.map((j, i) => `
+  <div class="absolute" style="left:${spots[i][0]}%;top:${spots[i][1]}%;width:${W}%;margin-left:-${W / 2}%;margin-top:-${W * .5}%">
+    <div class="thumb item opacity-0" data-id="${j.id}">
+      <div class="pent aspect-square overflow-hidden" style="background:linear-gradient(160deg,${j.color},#0f172a)">
+        <img src="${j.img}" alt="${j.name}" class="w-full h-full object-cover" onerror="this.style.display='none'">
+      </div>
+      <span class="badge absolute -bottom-1 left-1/2 -translate-x-1/2 hidden text-[10px] md:text-xs font-bold px-2 rounded-full bg-slate-950 border border-slate-600">0%</span>
+      <span class="chk absolute -top-1 -right-1 hidden w-5 h-5 text-xs rounded-full bg-emerald-400 text-slate-950 items-center justify-center">✔</span>
+    </div>
+  </div>`).join('');
+
+document.querySelectorAll('.item').forEach(el => {
+  el.style.position = 'relative';
+  el.onclick = () => openZoom(+el.dataset.id, el);
+});
+
+function refresh(animate) {
+  const t = total();
+  const o = { v: +$('#total').textContent };
+  anime({ targets: o, v: t, round: 1, duration: animate ? 900 : 0, easing: 'easeOutExpo',
+          update: () => $('#total').textContent = o.v });
+  document.querySelectorAll('.item').forEach(el => {
+    const id = +el.dataset.id;
+    el.classList.toggle('sel', id == voted);
+    el.querySelector('.chk').classList.toggle('hidden', id != voted);
+    el.querySelector('.chk').classList.toggle('flex', id == voted);
+    if (!voted) return;
+    const pct = t ? Math.round((votes[id] || 0) / t * 100) : 0;
+    const b = el.querySelector('.badge');
+    b.classList.remove('hidden');
+    const p = { v: 0 };
+    anime({ targets: p, v: pct, round: 1, duration: animate ? 1000 : 0, easing: 'easeOutExpo',
+            update: () => b.textContent = p.v + '%' });
+  });
+}
+
+// --- zoom (FLIP) ---
+function openZoom(id, el) {
+  current = JERSEYS.find(j => j.id === id); currentEl = el;
+  $('#zImg').src = current.img;
+  $('#zName').textContent = `${current.id}. ${current.name}`;
+  $('#zDesc').textContent = current.desc;
+  const done = !!voted;
+  $('#zAsk').classList.toggle('hidden', done);
+  $('#zVote').classList.toggle('hidden', done);
+  $('#zBack').textContent = done ? 'Tutup' : 'Kembali';
+  $('#zResult').classList.toggle('hidden', !done);
+  if (done) $('#zResult').textContent = `${votes[id] || 0} suara` + (id == voted ? ' · pilihanmu' : '');
+
+  const ov = $('#overlay'), panel = $('#panel');
+  ov.classList.remove('hidden'); ov.classList.add('flex');
+  const r = el.getBoundingClientRect(), p = panel.getBoundingClientRect();
+  anime({ targets: ov, opacity: [0, 1], duration: 300, easing: 'linear' });
+  anime({
+    targets: panel,
+    translateX: [r.left + r.width / 2 - (p.left + p.width / 2), 0],
+    translateY: [r.top + r.height / 2 - (p.top + p.height / 2), 0],
+    scale: [r.width / p.width, 1], opacity: [0, 1],
+    duration: 550, easing: 'easeOutCubic'
+  });
+}
+
+function closeZoom(cb) {
+  const ov = $('#overlay'), panel = $('#panel');
+  const r = currentEl.getBoundingClientRect(), p = panel.getBoundingClientRect();
+  anime({ targets: ov, opacity: 0, duration: 350, easing: 'linear' });
+  anime({
+    targets: panel,
+    translateX: r.left + r.width / 2 - (p.left + p.width / 2),
+    translateY: r.top + r.height / 2 - (p.top + p.height / 2),
+    scale: r.width / p.width, opacity: 0,
+    duration: 400, easing: 'easeInCubic',
+    complete: () => { ov.classList.add('hidden'); ov.classList.remove('flex'); cb && cb(); }
+  });
+}
+
+$('#zBack').onclick = () => closeZoom();
+$('#overlay').onclick = e => { if (e.target.id === 'overlay') closeZoom(); };
+$('#zVote').onclick = () => {
+  if (voted) return;
+  votes[current.id] = (votes[current.id] || 0) + 1;
+  voted = String(current.id);
+  localStorage.setItem(KV, JSON.stringify(votes));
+  localStorage.setItem(KD, voted);
+  closeZoom(() => {
+    refresh(true);
+    anime({ targets: currentEl, scale: [1, 1.25, 1], duration: 600, easing: 'easeOutElastic(1,.6)' });
+  });
+};
+$('#btnReset').onclick = () => { localStorage.removeItem(KV); localStorage.removeItem(KD); location.reload(); };
+
+// --- animasi masuk ---
+anime({ targets: '#title', opacity: [0, 1], translateY: [-20, 0], duration: 700, easing: 'easeOutQuad' });
+anime({ targets: '#subtitle', opacity: [0, 1], delay: 250, duration: 700 });
+['#pOut', '#pIn', '#pMid'].forEach((s, i) => anime({
+  targets: s, strokeDashoffset: [anime.setDashoffset, 0], duration: 1200, delay: i * 200, easing: 'easeInOutSine'
+}));
+anime({
+  targets: '.item', opacity: [0, 1], scale: [0, 1], rotate: [-30, 0],
+  delay: anime.stagger(110, { start: 600 }), duration: 700, easing: 'easeOutBack'
+});
+refresh(false);
+</script>
+</body>
+</html>
